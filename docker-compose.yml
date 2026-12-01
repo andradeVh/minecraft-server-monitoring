@@ -1,0 +1,73 @@
+
+services:
+  minecraft:
+    image: itzg/minecraft-server:java17
+    container_name: minecraft-cursed-walking
+    restart: unless-stopped
+    ports:
+      - "25565:25565/tcp"
+      - "25565:25565/udp"
+    environment:
+      EULA: "TRUE"
+      TYPE: "FORGE"
+      MEMORY: "5G"
+      VERSION: "1.20.1"
+      FORGE_VERSION: "47.4.0"
+      MOTD: "CABRAL: O INIMIGO AGORA É OUTRO"
+      ENABLE_AUTOPAUSE: "false"
+      ENABLE_COMMAND_BLOCK: "true"
+      SPAWN_PROTECTION: "0"
+      ENABLE_RCON: "true"
+      RCON_PASSWORD: "${RCON_PASSWORD:?Defina RCON_PASSWORD no .env}"
+      RCON_PORT: "25575"
+      JVM_OPTS: "-XX:+UseShenandoahGC -XX:ShenandoahGCHeuristics=compact -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC -XX:+AlwaysPreTouch"
+    volumes:
+      - "${MINECRAFT_DATA_DIR:?Defina MINECRAFT_DATA_DIR no .env}:/data"
+    healthcheck:
+      test: ["CMD-SHELL", "mc-health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 2m
+
+  node-exporter:
+    image: prom/node-exporter:latest
+    container_name: node-exporter
+    restart: unless-stopped
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro
+    command:
+      - "--path.procfs=/host/proc"
+      - "--path.sysfs=/host/sys"
+      - "--path.rootfs=/rootfs"
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    restart: unless-stopped
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus-data:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_ADMIN_PASSWORD:?Defina GRAFANA_ADMIN_PASSWORD no .env}"
+    volumes:
+      - "${GRAFANA_DATA_DIR:?Defina GRAFANA_DATA_DIR no .env}:/var/lib/grafana"
+
+  playit:
+    image: ghcr.io/playit-cloud/playit-agent:1.0
+    container_name: playit
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      SECRET_KEY: "${PLAYIT_SECRET_KEY:?Defina PLAYIT_SECRET_KEY no .env}"
